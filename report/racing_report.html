@@ -32,100 +32,7 @@ AGX Formula Racing: Strategy and Iteration Report
 COMP7608A Large Language Model · AGX course competition, 15 November –
 15 December 2026 · Racing track · Solo team (display name: PyZ)
 </div>
-<h2 id="overview-and-final-submission">1. Overview and final
-submission</h2>
-<p>The task was to write a Python driver (<code>agent.py</code>) and a
-complete car design (<code>design.json</code>) for the AGX Formula race.
-Each match has ten cars: every car first runs one timed qualifying lap
-to set the grid, then all ten run a four-lap race. More completed laps
-rank ahead, and within the same lap count the earlier crossing wins.
-Every 1/30 s the platform sends the driver a legal observation:</p>
-<ul>
-<li>its own car state;</li>
-<li>a 24-row, 360 m track preview;</li>
-<li>the weather;</li>
-<li>nearby rivals.</li>
-</ul>
-<p>The driver returns seven fields: <code>throttle</code>,
-<code>brake</code>, <code>steer</code>, <code>ers_mode</code>,
-<code>aero_mode</code>, <code>pit_request</code> and
-<code>pit_compound</code>. Matches rotate across three circuits:
-Parkland, Highland and Crossover.</p>
-<p>I submitted six main versions. The final one is <strong>V6</strong>.
-It is a two-file ZIP whose <code>agent.py</code> uses only Python’s
-standard <code>math</code> module, with the public circuit geometry
-embedded as constants. The car design was kept identical to the course
-example throughout (Section 2.6).</p>
-<table>
-<colgroup>
-<col style="width: 20%" />
-<col style="width: 20%" />
-<col style="width: 20%" />
-<col style="width: 20%" />
-<col style="width: 20%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Version</th>
-<th>Platform version ID</th>
-<th>Git commit</th>
-<th><code>agent.py</code> SHA-256 (prefix)</th>
-<th>Raced (UTC)</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>V1 (course starter)</td>
-<td><code>09462bacf079</code></td>
-<td><code>4c24b06</code></td>
-<td><code>fec53b35…</code></td>
-<td>13 – 16 Nov</td>
-</tr>
-<tr class="even">
-<td>V2</td>
-<td><code>46723e3bc9c1</code></td>
-<td><code>22b3d5f</code></td>
-<td><code>74ba0411…</code></td>
-<td>16 – 17 Nov</td>
-</tr>
-<tr class="odd">
-<td>V3</td>
-<td><code>7985a706c2c1</code></td>
-<td><code>edc22c2</code></td>
-<td><code>133f9982…</code></td>
-<td>17 Nov</td>
-</tr>
-<tr class="even">
-<td>V4</td>
-<td><code>6f145c2b9d35</code></td>
-<td><code>ad7f0e8</code></td>
-<td><code>b888ee5e…</code></td>
-<td>17 Nov</td>
-</tr>
-<tr class="odd">
-<td>V5</td>
-<td><code>7da3bf3fba9b</code></td>
-<td><code>46f1345</code></td>
-<td><code>8fd6c6dd…</code></td>
-<td>17 – 19 Nov</td>
-</tr>
-<tr class="even">
-<td><strong>V6 (final)</strong></td>
-<td><code>37eae42f1e81</code></td>
-<td><code>0254da1</code> (merged <code>73a4361</code>)</td>
-<td><code>d1640a8c…</code></td>
-<td>19 Nov – 15 Dec</td>
-</tr>
-</tbody>
-</table>
-<p>Version IDs are the identifiers shown for each accepted upload on the
-AGX submission page.</p>
-<p>Every version that raced is frozen in the repository under
-<code>baselines/v1 … v5/</code>, and V6 is in <code>agent/</code>. This
-made it possible to check which version produced each downloaded log, by
-replaying the frozen source on the recorded observations and comparing
-its actions with the recorded ones.</p>
-<h2 id="strategy-the-final-v6-driver">2. Strategy: the final V6
+<h2 id="strategy-the-final-v6-driver">1. Strategy: the final V6
 driver</h2>
 <figure>
 <img src="figures/fig1_pipeline.png">
@@ -134,7 +41,7 @@ Figure 1. V6 decision pipeline, executed for every observation (30 Hz).
 The orange blocks feed every stage.
 </figcaption>
 </figure>
-<h3 id="map-matching-and-the-speed-profile">2.1 Map matching and the
+<h3 id="map-matching-and-the-speed-profile">1.1 Map matching and the
 speed profile</h3>
 <p>The driver identifies the circuit by its coordinate period
 (<code>track_length_m</code>). It then checks that the first three live
@@ -157,7 +64,7 @@ m/s. All budgets are multiplied by one grip factor:</p>
 <p>grip = (1 − 0.55·wetness) × max(0.65, 1 − 0.4·tyre_wear) ×
 grip_trust</p>
 </blockquote>
-<h3 id="steering">2.2 Steering</h3>
+<h3 id="steering">1.2 Steering</h3>
 <p>Steering is a kinematic feed-forward plus two feedback terms. The
 feed-forward is atan(3.4·k), using the curvature 0.1 s ahead (at most 4
 m) and corrected for the lateral offset. The feedback terms correct
@@ -168,7 +75,7 @@ heading error and cross-track error. The command is normalised by the
 curvature) was 1.01–1.04 at every lateral load from 0.2 g to 2.6 g. So
 the car shows almost no understeer, and the simple feed-forward stays
 valid at racing speeds.</p>
-<h3 id="longitudinal-control">2.3 Longitudinal control</h3>
+<h3 id="longitudinal-control">1.3 Longitudinal control</h3>
 <p>The pedals use a force model built from the telemetry the platform
 provides: drive force per ERS mode, effective mass, drag, rolling
 resistance, maximum brake force and the road grade.</p>
@@ -186,7 +93,7 @@ line;</li>
 <li>no wheel is sliding;</li>
 <li>in the wet, the car is above 20 m/s.</li>
 </ul>
-<h3 id="traffic">2.4 Traffic</h3>
+<h3 id="traffic">1.4 Traffic</h3>
 <p>The traffic layer handles four situations:</p>
 <ul>
 <li><strong>Start.</strong> The car holds its staggered grid lane for 80
@@ -203,7 +110,7 @@ counts plus wrapped track position, not lap counts alone. The driver
 moves aside early, and only when the road is straight and wide enough,
 so it never cuts across a car that is already alongside.</li>
 </ul>
-<h3 id="safety-guards-and-pit-strategy">2.5 Safety guards and pit
+<h3 id="safety-guards-and-pit-strategy">1.5 Safety guards and pit
 strategy</h3>
 <p>The guards reduce the target speed in these cases:</p>
 <ul>
@@ -227,7 +134,7 @@ requested inside a 200 m window before the pit entry.</li>
 <li>In the pit lane the driver returns zero pedals; the platform moves
 the car through the lane.</li>
 </ul>
-<h3 id="car-design">2.6 Car design</h3>
+<h3 id="car-design">1.6 Car design</h3>
 <p>I deliberately kept the course example design (wings 20/22, 60 kg
 fuel, 40 kg ballast, soft start tyres) in every version. This kept each
 version’s comparison a test of the driver alone.</p>
@@ -238,9 +145,9 @@ factor:</p>
 example front wing, and 48 used the example rear wing;</li>
 <li>10 of them also carried the full 60 kg of fuel.</li>
 </ul>
-<p>Fuel load is still my main untested lever (Section 4.3).</p>
-<h2 id="iteration-and-ai-use">3. Iteration and AI use</h2>
-<h3 id="development-loop">3.1 Development loop</h3>
+<p>Fuel load is still my main untested lever (Section 3.3).</p>
+<h2 id="iteration-and-ai-use">2. Iteration and AI use</h2>
+<h3 id="development-loop">2.1 Development loop</h3>
 <p>Each iteration followed the same loop:</p>
 <ol type="1">
 <li>download my match logs, and from V5 on also the public replays;</li>
@@ -326,7 +233,7 @@ wet more conservative; online grip trust</td>
 </tr>
 </tbody>
 </table>
-<h3 id="v1-v3-finishing-reliably">3.2 V1 → V3: finishing reliably</h3>
+<h3 id="v1-v3-finishing-reliably">2.2 V1 → V3: finishing reliably</h3>
 <p>The first analysis covered 11 starter races and 199,187 decisions. It
 found that reliability, not speed, was the first problem:</p>
 <ul>
@@ -342,7 +249,7 @@ fixed.</p>
 action was <em>legal</em>. They never checked that the car could
 actually complete a pass. For V3 I therefore added closed-loop passing
 scenarios, including cases where the pass must fail safely.</p>
-<h3 id="v3-v4-a-single-car-crash-diagnosed-frame-by-frame">3.3 V3 → V4:
+<h3 id="v3-v4-a-single-car-crash-diagnosed-frame-by-frame">2.3 V3 → V4:
 a single-car crash, diagnosed frame by frame</h3>
 <p>Race 19 (Highland) ended with damage at the 230 m hairpin, with no
 rival nearby. The frame-by-frame trace showed what went wrong:</p>
@@ -357,7 +264,7 @@ and braked mid-corner;</li>
 <p>V4 replaced the extrapolation with the exact public map. The same
 hairpin then peaked at 0.84 m off line in heavier rain. Sliding time
 fell from 23.3% to 3.7%, and the car had no damage.</p>
-<h3 id="v4-v6-from-safe-to-fast-enough">3.4 V4 → V6: from “safe” to
+<h3 id="v4-v6-from-safe-to-fast-enough">2.4 V4 → V6: from “safe” to
 “fast enough”</h3>
 <p>V4 and V5 survived, but finished only 2–3 laps. To find out how much
 faster the car could go, I mined the <strong>public replays</strong>:
@@ -454,7 +361,7 @@ is not the platform engine; it was used only to compare versions before
 uploading.
 </figcaption>
 </figure>
-<h3 id="my-role-and-how-i-directed-several-ai-assistants">3.5 My role,
+<h3 id="my-role-and-how-i-directed-several-ai-assistants">2.5 My role,
 and how I directed several AI assistants</h3>
 <p>The direction, priorities and judgement in this project were mine. AI
 assistants were tools I directed: they made each iteration faster, but
@@ -533,8 +440,8 @@ only worked because the evidence, decisions and open questions were
 recorded in documents and in the repository. Nothing important lived
 only in a conversation.</li>
 </ol>
-<h2 id="results-and-reflection">4. Results and reflection</h2>
-<h3 id="ranking-trend">4.1 Ranking trend</h3>
+<h2 id="results-and-reflection">3. Results and reflection</h2>
+<h3 id="ranking-trend">3.1 Ranking trend</h3>
 <p>Figure 3 shows my finishing position in every match from the
 platform’s public match history. Results are noisy, because the opponent
 mix changes and other cars’ damage often decides positions 2–6. The
@@ -617,7 +524,7 @@ are grouped because each ran only for hours.
 </tr>
 </tbody>
 </table>
-<h3 id="pace-and-capability">4.2 Pace and capability</h3>
+<h3 id="pace-and-capability">3.2 Pace and capability</h3>
 <p>The telemetry tells a clearer story than finishing positions. Figures
 4 and 5 compare V5 (21 races) with an evenly spaced sample of 24 V6
 races before the deadline.</p>
@@ -662,13 +569,13 @@ of 8 races, and its median gap to the winner was 19.9% (V5: 33.4%).</li>
 reached four laps, and the median gap was 33.4% (V5: 62.1%).</li>
 <li><strong>Highland in heavy rain</strong> was the weak spot: 6 races,
 a 29.7% gap, and only 2–3 laps each. That is the price of the extra wet
-caution chosen in Section 3.4.</li>
+caution chosen in Section 2.4.</li>
 </ul>
 <p>This also explains why finishing positions improved less than lap
 times. Within a lap count, the order is set by crossing time. Being one
 lap short in rain, or still 20% slower in the dry, still loses to the
 cars that complete four quick laps.</p>
-<h3 id="what-worked-what-did-not-and-limitations">4.3 What worked, what
+<h3 id="what-worked-what-did-not-and-limitations">3.3 What worked, what
 did not, and limitations</h3>
 <p><strong>What worked:</strong></p>
 <ul>
@@ -704,7 +611,7 @@ an engine I could not run;</li>
 <li>the replay “envelope” includes cars that later crashed, which is why
 V6 targeted only about 70% of it.</li>
 </ul>
-<h3 id="what-i-would-do-next">4.4 What I would do next</h3>
+<h3 id="what-i-would-do-next">3.4 What I would do next</h3>
 <p>I would continue to change one thing per version:</p>
 <ol type="1">
 <li><strong>ERS/aero strategy:</strong> harvest (mode 0) under braking,
@@ -718,7 +625,7 @@ per circuit.</li>
 <p>The aim of all four is to complete the fourth lap inside the time
 limit. I would judge each step on matched circuit and wetness, using the
 replay comparison tool built for V6.</p>
-<h2 id="teamwork">5. Teamwork</h2>
+<h2 id="teamwork">4. Teamwork</h2>
 <p>I was a one-person course team, so I held every role:</p>
 <ul>
 <li>strategy owner and analyst (reading logs and replays, choosing each
@@ -729,7 +636,7 @@ monitoring its matches).</li>
 </ul>
 <p>In practice I ran a small human–AI team. I was the lead: I set the
 priorities, gave the AI assistants their tasks, combined their outputs,
-and was accountable for every version that raced (Section 3.5). Working
+and was accountable for every version that raced (Section 2.5). Working
 this way made a disciplined process essential:</p>
 <ul>
 <li><strong>Version control.</strong> Every raced version is a git

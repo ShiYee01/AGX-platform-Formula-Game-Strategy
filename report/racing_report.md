@@ -1,37 +1,11 @@
 <h1>AGX Formula Racing: Strategy and Iteration Report</h1>
 <div class="subtitle">COMP7608A Large Language Model · AGX course competition, 15 November – 15 December 2026 · Racing track · Solo team (display name: PyZ)</div>
 
-## 1. Overview and final submission
-
-The task was to write a Python driver (`agent.py`) and a complete car design (`design.json`) for the AGX Formula race. Each match has ten cars: every car first runs one timed qualifying lap to set the grid, then all ten run a four-lap race. More completed laps rank ahead, and within the same lap count the earlier crossing wins. Every 1/30 s the platform sends the driver a legal observation:
-
-- its own car state;
-- a 24-row, 360 m track preview;
-- the weather;
-- nearby rivals.
-
-The driver returns seven fields: `throttle`, `brake`, `steer`, `ers_mode`, `aero_mode`, `pit_request` and `pit_compound`. Matches rotate across three circuits: Parkland, Highland and Crossover.
-
-I submitted six main versions. The final one is **V6**. It is a two-file ZIP whose `agent.py` uses only Python's standard `math` module, with the public circuit geometry embedded as constants. The car design was kept identical to the course example throughout (Section 2.6).
-
-| Version | Platform version ID | Git commit | `agent.py` SHA-256 (prefix) | Raced (UTC) |
-|---|---|---|---|---|
-| V1 (course starter) | `09462bacf079` | `4c24b06` | `fec53b35…` | 13 – 16 Nov |
-| V2 | `46723e3bc9c1` | `22b3d5f` | `74ba0411…` | 16 – 17 Nov |
-| V3 | `7985a706c2c1` | `edc22c2` | `133f9982…` | 17 Nov |
-| V4 | `6f145c2b9d35` | `ad7f0e8` | `b888ee5e…` | 17 Nov |
-| V5 | `7da3bf3fba9b` | `46f1345` | `8fd6c6dd…` | 17 – 19 Nov |
-| **V6 (final)** | `37eae42f1e81` | `0254da1` (merged `73a4361`) | `d1640a8c…` | 19 Nov – 15 Dec |
-
-Version IDs are the identifiers shown for each accepted upload on the AGX submission page.
-
-Every version that raced is frozen in the repository under `baselines/v1 … v5/`, and V6 is in `agent/`. This made it possible to check which version produced each downloaded log, by replaying the frozen source on the recorded observations and comparing its actions with the recorded ones.
-
-## 2. Strategy: the final V6 driver
+## 1. Strategy: the final V6 driver
 
 <figure><img src="figures/fig1_pipeline.png"><figcaption>Figure 1. V6 decision pipeline, executed for every observation (30 Hz). The orange blocks feed every stage.</figcaption></figure>
 
-### 2.1 Map matching and the speed profile
+### 1.1 Map matching and the speed profile
 The driver identifies the circuit by its coordinate period (`track_length_m`). It then checks that the first three live preview curvatures agree with the embedded public map to within 1.2×10⁻⁴ m⁻¹. If they disagree, it falls back to a conservative 45 m/s planner that uses only the live preview.
 
 For a known map, each circuit has a precomputed speed limit about every 2 m, for eight lateral-offset lanes (0 to 7 m). Each limit comes from two sources:
@@ -43,12 +17,12 @@ At run time the target speed is the smaller of the current-corner limit and the 
 
 > grip = (1 − 0.55·wetness) × max(0.65, 1 − 0.4·tyre_wear) × grip_trust
 
-### 2.2 Steering
+### 1.2 Steering
 Steering is a kinematic feed-forward plus two feedback terms. The feed-forward is atan(3.4·k), using the curvature 0.1 s ahead (at most 4 m) and corrected for the lateral offset. The feedback terms correct heading error and cross-track error. The command is normalised by the 0.30 rad steering limit and rate-limited to 4.5 per second.
 
 The 3.4 m wheelbase was checked against the public replays. Across 575,000 frames from all cars, steering angle divided by (3.4 × path curvature) was 1.01–1.04 at every lateral load from 0.2 g to 2.6 g. So the car shows almost no understeer, and the simple feed-forward stays valid at racing speeds.
 
-### 2.3 Longitudinal control
+### 1.3 Longitudinal control
 The pedals use a force model built from the telemetry the platform provides: drive force per ERS mode, effective mass, drag, rolling resistance, maximum brake force and the road grade.
 
 The requested acceleration is 1.6·(target − speed) + the profile slope. It is limited by a friction-circle budget: 12·grip·√(1 − u²), where u is the lateral-load utilisation. The request is then converted into the throttle or brake fraction that produces exactly that force.
@@ -60,7 +34,7 @@ V6 adds one rule: on a stable, nearly straight road more than 2 m/s below target
 - no wheel is sliding;
 - in the wet, the car is above 20 m/s.
 
-### 2.4 Traffic
+### 1.4 Traffic
 The traffic layer handles four situations:
 
 - **Start.** The car holds its staggered grid lane for 80 m, blends to the centre over the next 300 m, and starts no voluntary overtakes in the first 380 m.
@@ -68,7 +42,7 @@ The traffic layer handles four situations:
 - **Overtaking.** The target lane is 3.2 m beside the car ahead. A pass starts only if the next 150 m is straight and a "sweep" check finds the whole lane change clear of every visible car. The chosen side is kept through bends.
 - **Being lapped.** A faster car is identified from lap counts plus wrapped track position, not lap counts alone. The driver moves aside early, and only when the road is straight and wide enough, so it never cuts across a car that is already alongside.
 
-### 2.5 Safety guards and pit strategy
+### 1.5 Safety guards and pit strategy
 The guards reduce the target speed in these cases:
 
 - lateral offset above 1.5 m;
@@ -86,7 +60,7 @@ Pit strategy:
 - A wet race observed during the race waives the mandatory stop.
 - In the pit lane the driver returns zero pedals; the platform moves the car through the lane.
 
-### 2.6 Car design
+### 1.6 Car design
 I deliberately kept the course example design (wings 20/22, 60 kg fuel, 40 kg ballast, soft start tyres) in every version. This kept each version's comparison a test of the driver alone.
 
 The public replays later showed the design was a secondary factor:
@@ -94,11 +68,11 @@ The public replays later showed the design was a secondary factor:
 - in the 21 races I sampled, 50 of the 57 top-three cars used the example front wing, and 48 used the example rear wing;
 - 10 of them also carried the full 60 kg of fuel.
 
-Fuel load is still my main untested lever (Section 4.3).
+Fuel load is still my main untested lever (Section 3.3).
 
-## 3. Iteration and AI use
+## 2. Iteration and AI use
 
-### 3.1 Development loop
+### 2.1 Development loop
 Each iteration followed the same loop:
 
 1. download my match logs, and from V5 on also the public replays;
@@ -120,7 +94,7 @@ The table below summarises the six versions. The sections after it give the deta
 | V5 | V4 limited net acceleration to 5·grip (about 2.75 m/s² in the wet) | Release up to 10·grip when stable; early yield to lapping cars | Still 3 laps; best lap 34–63% behind the winner |
 | V6 | Public replays: V5 used only 40–50% of the car's grip, braking and speed | Budgets raised to about 70% of the measured envelope; full throttle; wet more conservative; online grip trust | Best-lap gap fell to 25% (median, from 46% under V5); mean position 5.63 over 249 races; 4 laps in 12 of 24 sampled races |
 
-### 3.2 V1 → V3: finishing reliably
+### 2.2 V1 → V3: finishing reliably
 The first analysis covered 11 starter races and 199,187 decisions. It found that reliability, not speed, was the first problem:
 
 - 4 races ended with first-lap damage, because both grid columns steered straight for the centre line at the start;
@@ -131,7 +105,7 @@ V2 fixed the start, the pit timing and the wet-race tyre plan. It removed first-
 
 **Testing lesson.** The V2 tests checked only that every action was *legal*. They never checked that the car could actually complete a pass. For V3 I therefore added closed-loop passing scenarios, including cases where the pass must fail safely.
 
-### 3.3 V3 → V4: a single-car crash, diagnosed frame by frame
+### 2.3 V3 → V4: a single-car crash, diagnosed frame by frame
 Race 19 (Highland) ended with damage at the 230 m hairpin, with no rival nearby. The frame-by-frame trace showed what went wrong:
 
 - the curvature extrapolated from 15 m and 30 m ahead was wrong at the hairpin entry;
@@ -141,7 +115,7 @@ Race 19 (Highland) ended with damage at the 230 m hairpin, with no rival nearby.
 
 V4 replaced the extrapolation with the exact public map. The same hairpin then peaked at 0.84 m off line in heavier rain. Sliding time fell from 23.3% to 3.7%, and the car had no damage.
 
-### 3.4 V4 → V6: from "safe" to "fast enough"
+### 2.4 V4 → V6: from "safe" to "fast enough"
 V4 and V5 survived, but finished only 2–3 laps. To find out how much faster the car could go, I mined the **public replays**: full 24 Hz telemetry for all ten cars, downloadable without logging in. The replays were used only offline, to calibrate what the car can physically do, never as input to `act()`, as the platform rules require.
 
 Across 21 races and about 3.8 million car frames, the field reached:
@@ -171,7 +145,7 @@ Two checks guarded the change:
 
 <figure><img src="figures/fig5_model_laps.png"><figcaption>Figure 2. Calibrated-model lap times, V5 vs V6 (nominal case). The model is not the platform engine; it was used only to compare versions before uploading.</figcaption></figure>
 
-### 3.5 My role, and how I directed several AI assistants
+### 2.5 My role, and how I directed several AI assistants
 The direction, priorities and judgement in this project were mine. AI assistants were tools I directed: they made each iteration faster, but they did not decide what to change, what to ship, or when a result was good enough.
 
 **What I decided and did:**
@@ -200,9 +174,9 @@ The direction, priorities and judgement in this project were mine. AI assistants
 3. **Local models need an external anchor.** Calibrating the simulator from replays, and checking it against my own real lap times, made its V5-vs-V6 comparison trustworthy. It still did not replace platform results.
 4. **Context must be written down.** Switching assistants only worked because the evidence, decisions and open questions were recorded in documents and in the repository. Nothing important lived only in a conversation.
 
-## 4. Results and reflection
+## 3. Results and reflection
 
-### 4.1 Ranking trend
+### 3.1 Ranking trend
 Figure 3 shows my finishing position in every match from the platform's public match history. Results are noisy, because the opponent mix changes and other cars' damage often decides positions 2–6. The moving average still shows the trend:
 
 - **V1** (course starter) averaged **6.16** over 32 races.
@@ -221,7 +195,7 @@ The platform rating rose over the same period, from 1596.6 after the first start
 | V3–V5 (17–19 Nov) | 23 | 6.13 | 7.0 | 17% | 26% |
 | **V6 (19 Nov – 15 Dec)** | **249** | **5.63** | **6.0** | **21%** | **23%** |
 
-### 4.2 Pace and capability
+### 3.2 Pace and capability
 The telemetry tells a clearer story than finishing positions. Figures 4 and 5 compare V5 (21 races) with an evenly spaced sample of 24 V6 races before the deadline.
 
 <figure><img src="figures/fig3_lap_gap.png"><figcaption>Figure 4. How much slower my best race lap was than the race winner's, per match and circuit.</figcaption></figure>
@@ -240,11 +214,11 @@ The gain was uneven across conditions:
 
 - **Dry** (wetness < 0.3): V6 finished four laps in 7 of 8 races, and its median gap to the winner was 19.9% (V5: 33.4%).
 - **Heavy rain** (wetness ≥ 0.75): only 3 of 13 races reached four laps, and the median gap was 33.4% (V5: 62.1%).
-- **Highland in heavy rain** was the weak spot: 6 races, a 29.7% gap, and only 2–3 laps each. That is the price of the extra wet caution chosen in Section 3.4.
+- **Highland in heavy rain** was the weak spot: 6 races, a 29.7% gap, and only 2–3 laps each. That is the price of the extra wet caution chosen in Section 2.4.
 
 This also explains why finishing positions improved less than lap times. Within a lap count, the order is set by crossing time. Being one lap short in rain, or still 20% slower in the dry, still loses to the cars that complete four quick laps.
 
-### 4.3 What worked, what did not, and limitations
+### 3.3 What worked, what did not, and limitations
 **What worked:**
 
 - treating reliability first, which removed first-lap crashes (V2) and single-car damage (V4);
@@ -265,7 +239,7 @@ This also explains why finishing positions improved less than lap times. Within 
 - the calibrated model and the replay statistics are approximations of an engine I could not run;
 - the replay "envelope" includes cars that later crashed, which is why V6 targeted only about 70% of it.
 
-### 4.4 What I would do next
+### 3.4 What I would do next
 I would continue to change one thing per version:
 
 1. **ERS/aero strategy:** harvest (mode 0) under braking, deploy (mode 2/3) on straights, and use low drag on straights.
@@ -275,7 +249,7 @@ I would continue to change one thing per version:
 
 The aim of all four is to complete the fourth lap inside the time limit. I would judge each step on matched circuit and wetness, using the replay comparison tool built for V6.
 
-## 5. Teamwork
+## 4. Teamwork
 
 I was a one-person course team, so I held every role:
 
@@ -283,7 +257,7 @@ I was a one-person course team, so I held every role:
 - developer and tester (driver code, tools, tests);
 - release manager (packaging, uploading, activating each version and monitoring its matches).
 
-In practice I ran a small human–AI team. I was the lead: I set the priorities, gave the AI assistants their tasks, combined their outputs, and was accountable for every version that raced (Section 3.5). Working this way made a disciplined process essential:
+In practice I ran a small human–AI team. I was the lead: I set the priorities, gave the AI assistants their tasks, combined their outputs, and was accountable for every version that raced (Section 2.5). Working this way made a disciplined process essential:
 
 - **Version control.** Every raced version is a git commit with a frozen copy under `baselines/`. Tests for older versions read the frozen copies, so a new version can never be silently compared with itself. V6 was merged through a reviewed pull request.
 - **Decision log.** Each version has a written rationale (`docs/V2…V6`) recording the evidence, the change, what was deliberately kept, the tests and the known limitations. This let me, and any assistant I brought in, resume after a break without losing context.
