@@ -143,27 +143,3 @@ If I had more time, I would add these one at a time: first the energy and aero m
 I was the only member of my course team, so I did all the jobs myself: analysing logs and replays, deciding what to change, writing and testing the code, and building, uploading and monitoring each version. In practice it was a small team of me and the AI assistants. I set the priorities, gave the assistants their tasks, put their work together, and was responsible for every version that raced (Section 2.5).
 
 Working like this needed a clear process. Every version that raced has its own git commit and a saved copy in `baselines/`. The tests for old versions use these copies, so a new version can never be compared with itself by mistake. V6 was merged through a pull request that I reviewed. Each version also has a note in `docs/` that explains the evidence, the change, what I chose not to change, the tests and the known problems. These notes made it easy for me, and for any assistant, to pick up the work again after a break. For each release I followed the same steps: build the two-file ZIP with a manifest, test it in an empty folder, upload it, activate it, and then check in the next replays that the new code was really running. For V6, I could see this because the top speed was above V5's 216 km/h limit. Races ran every two hours, so I usually analysed them in batches of 6 to 20.
-
-## Appendix A. All V5 → V6 parameter changes
-
-| Item | V5 | V6 |
-|---|---|---|
-| Cornering limit | 10 / 11 / 12 m/s² by curvature | 13 (radius < 20 m) / 17 m/s² |
-| Braking limit | 5.5 m/s² | 14 m/s² |
-| Brake command limit | −8·grip | −18·grip |
-| Top speed | 60 m/s (216 km/h) | 90 m/s (324 km/h) |
-| Acceleration limit | 5·grip (10·grip when stable) | 12·grip; full throttle on stable straights |
-| Wet grip loss | 0.45 | 0.55 |
-| Grip trust | (none) | 0.70–1.00, lowered by sliding |
-| Steering, traffic, pits, car design | (unchanged) | (unchanged) |
-
-## Appendix B. Testing and tools
-
-V6 passes 148 unit and regression tests. 128 of them test the saved versions V1 to V5, and 20 are new tests for V6. The new tests check the action format, the new limits, when full throttle is used, the grip-trust value, the corner check against the replays, and full laps in the model. The submission contains only `agent.py` and `design.json` (65,251 bytes). One decision takes about 35 µs, so a whole race uses about 1.2 s of CPU.
-
-These tools are in the repository:
-
-- `tools/replay_analysis.py` downloads and compares public replays.
-- `tools/feedback_v6.py` is the calibrated model.
-- `report/collect_data.py` collects the data for this report.
-- `report/make_figures.py` draws the figures.
