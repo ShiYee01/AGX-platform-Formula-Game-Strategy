@@ -29,15 +29,16 @@
 AGX Formula Racing: Strategy and Iteration Report
 </h1>
 <div class="subtitle">
-COMP7608A Large Language Model — Racing game, solo team (PyZ)
+COMP7608A Large Language Model, Racing game, solo team (PyZ)
 </div>
 <h2 id="strategy">1. Strategy</h2>
-<p>My final driver, V6, is a rule-based controller that runs once per
-observation (30 Hz). It has five stages: identify the circuit and look
-up a precomputed speed profile, adjust the target for traffic, steer,
-set the pedals, and handle pit stops (Figure 1). Three cross-cutting
-pieces feed every stage: a grip estimate, a set of safety guards, and
-the tyre rules.</p>
+<p>My final submission is V6. It is a rule-based driver that runs every
+time the platform sends an observation, which is 30 times per second.
+Each time, the driver first works out which circuit it is on and looks
+up a speed profile I calculated in advance. Then it adjusts the target
+speed for other cars, steers, sets the throttle and brake, and decides
+whether to pit (Figure 1). A grip estimate, some safety checks and the
+tyre rules are used by all of these steps.</p>
 <figure>
 <img src="figures/fig1_pipeline.png">
 <figcaption>
@@ -45,85 +46,94 @@ Figure 1: Structure of the V6 driver.
 </figcaption>
 </figure>
 <h3 id="speed-profile">1.1 Speed profile</h3>
-<p>The driver identifies the circuit from <code>track_length_m</code>
-and checks the first three preview curvatures against the public map I
-embedded in the code. If they disagree by more than 1.2×10⁻⁴ m⁻¹, it
-switches to a conservative planner that uses only the live preview.</p>
-<p>For each circuit I precompute a speed limit about every 2 m, for
-eight lateral offsets from 0 to 7 m. The limit is the corner speed
-√(a_lat/|k|), where k is the curvature, combined with a backward braking
-pass v² ≤ v_next² + 2·a_brake·ds. The braking pass runs twice so that
-the constraint wraps across the start/finish line. At run time the
-target is the smaller of the limit at the car’s position and the limit
-0.2 s ahead, capped at 90 m/s.</p>
-<p>All budgets are scaled by one grip factor:</p>
+<p>The driver recognises the circuit from <code>track_length_m</code>.
+To make sure it has the right map, it compares the first three curvature
+values in the live preview with the public map data that I copied into
+the code. If they do not match within 1.2×10⁻⁴ m⁻¹, the driver stops
+using the map and falls back to a slower planner that only uses the
+preview.</p>
+<p>For each circuit I calculated a speed limit about every 2 m, for
+eight different distances from the centre line (0 to 7 m). The limit at
+each point is the corner speed √(a_lat/|k|), where k is the curvature,
+and I also ran the braking constraint v² ≤ v_next² + 2·a_brake·ds
+backwards around the lap. I ran this backward pass twice so that braking
+before the start/finish line is also handled. While driving, the target
+speed is the lower of the limit at the car’s position and the limit 0.2
+s ahead, and it is never above 90 m/s.</p>
+<p>All the acceleration limits are multiplied by one grip factor:</p>
 <p class="eq">
 grip = (1 − 0.55·wetness) · max(0.65, 1 − 0.4·tyre_wear) · grip_trust
 </p>
 <h3 id="steering">1.2 Steering</h3>
-<p>Steering is a kinematic feed-forward, atan(3.4·k), plus feedback on
-heading and cross-track error. The curvature is read 0.1 s ahead (at
-most 4 m) and corrected for the car’s lateral offset. I checked the 3.4
-m wheelbase against the public replays: over 575,000 frames from all
-cars, the steering angle divided by 3.4 × path curvature stayed between
-1.01 and 1.04 from 0.2 g to 2.6 g of lateral load. The car has almost no
-understeer, so the same feed-forward works at racing speed.</p>
+<p>For steering I used the simple bicycle-model angle atan(3.4·k) and
+added feedback for heading error and distance from the line. The
+curvature is taken 0.1 s ahead (at most 4 m) and adjusted for how far
+the car is from the centre. I wanted to know if the 3.4 m wheelbase was
+right, so I checked it with the public replays. In about 575,000 frames
+from all cars, the steering angle divided by 3.4 × path curvature was
+between 1.01 and 1.04 for lateral loads from 0.2 g up to 2.6 g. So the
+car barely understeers, and the same formula still works when cornering
+hard.</p>
 <h3 id="throttle-and-brake">1.3 Throttle and brake</h3>
-<p>The pedals use the force data the platform reports: drive force for
-each ERS mode, effective mass, drag, rolling resistance, maximum brake
-force, and the road grade. The requested acceleration is 1.6·(target −
-speed) plus the slope of the speed profile. It is capped by a
-friction-circle budget 12·grip·√(1 − u²), where u is how much of the
-lateral grip is already in use. The request is then converted into the
-exact throttle or brake fraction that produces that force. When the car
-is stable on a nearly straight road and more than 2 m/s below target, it
-simply uses full throttle.</p>
+<p>The platform tells each car its drive force for each ERS mode, its
+effective mass, drag, rolling resistance and maximum brake force, and
+the map gives the slope. I used these to turn a wanted acceleration into
+an exact throttle or brake value. The wanted acceleration is 1.6 ×
+(target − speed) plus the slope of the speed profile. It is limited to
+12·grip·√(1 − u²), where u is how much of the grip is already used for
+cornering. One extra rule in V6: if the car is stable on a nearly
+straight road and more than 2 m/s below its target, it just uses full
+throttle.</p>
 <h3 id="traffic">1.4 Traffic</h3>
-<p>At the start the car holds its grid lane for 80 m, then blends to the
-centre over the next 300 m, and makes no voluntary overtakes in the
-first 380 m. When following, the gap grows with speed, wetness and
-closing speed. To overtake, the car aims for a lane 3.2 m beside the car
-ahead. It starts the move only when the next 150 m is straight and a
-sweep check shows the whole lane change clear of every visible car, and
-it keeps the chosen side through the following bend. A faster car about
-to lap me is identified from lap count plus wrapped track position. The
-driver moves aside early, on a straight, and never cuts across a car
-that is already alongside.</p>
-<h3 id="safety-guards-and-pit-stops">1.5 Safety guards and pit
+<p>At the start, the car keeps its grid lane for 80 m and then moves to
+the centre over the next 300 m. It does not try to overtake in the first
+380 m. When it is behind another car, it keeps a gap that gets bigger
+with speed, rain and closing speed. To overtake, it picks a lane 3.2 m
+to the side of the car in front. It only starts if the next 150 m is
+straight and no visible car is in the way during the whole lane change.
+Once it has picked a side, it stays there through the next corner. When
+a faster car is about to lap me, the driver checks the lap count
+together with the track position, because the lap count alone can be
+wrong near the finish line. It then moves over early on a straight, and
+never across a car that is already next to it.</p>
+<h3 id="safety-checks-and-pit-stops">1.5 Safety checks and pit
 stops</h3>
-<p>The target speed drops when the car is more than 1.5 m off its line,
-near the road edge, or low on fuel. It also drops when the heading error
-is large: above 0.30 rad the target is at most 10 m/s, and above 0.60
-rad at most 5 m/s. After a slide the driver waits 0.75 s before allowing
-extra power again.</p>
-<p>V6 also keeps an online grip-trust factor. It falls by 0.15 per
-second while the car slides in a corner or under braking, down to a
-floor of 0.70, and recovers by 0.01 per second. If a race has less grip
-than expected, the car slows itself down instead of running wide.</p>
-<p>For pit stops, in a dry race the driver meets the two-compound rule
-by requesting a stop from lap 1, inside a 200 m window before the pit
-entry. Once rain is seen during the race, the mandatory stop is
-dropped.</p>
+<p>The target speed is reduced if the car is more than 1.5 m off its
+line, close to the edge of the road, or low on fuel. It is also reduced
+when the car is pointing the wrong way: above 0.30 rad of heading error
+the target is at most 10 m/s, and above 0.60 rad at most 5 m/s. After a
+slide, the driver waits 0.75 s before giving extra power again.</p>
+<p>I also added a grip-trust value in V6. While the car slides in a
+corner or under braking, it goes down by 0.15 per second, to a minimum
+of 0.70. When the car is not sliding, it slowly comes back up by 0.01
+per second. The idea is that if a race has less grip than I planned for,
+the car slows itself down instead of going off.</p>
+<p>For pit stops, a dry race needs two different dry tyre compounds, so
+the driver asks for a stop from lap 1, within 200 m before the pit
+entry. If it sees rain during the race, it skips this stop.</p>
 <h3 id="car-design">1.6 Car design</h3>
-<p>I kept the course example design in every version: wings 20/22, 60 kg
-of fuel, 40 kg of ballast, soft starting tyres. This way each version
-tested the driver only. The replays later supported this choice: in 21
-sampled races, 50 of the 57 top-three cars used the same front wing as
-the example, and 10 of them also carried the full 60 kg of fuel. Fuel
-load is the main design lever I did not try (Section 3.3).</p>
+<p>I used the course example car in every version: wings 20/22, 60 kg of
+fuel, 40 kg of ballast and soft tyres at the start. I did this on
+purpose so that each new version only tested the driver code. Later, the
+replays showed that the car setup was not the main difference between
+drivers. In 21 races I looked at, 50 of the 57 top-three cars had the
+same front wing as the example, and 10 of them also started with the
+full 60 kg of fuel. Fuel load is the main car setting I never tried
+(Section 3.3).</p>
 <h2 id="iteration-and-ai-use">2. Iteration and AI use</h2>
 <h3 id="how-i-iterated">2.1 How I iterated</h3>
-<p>Every version went through the same loop. I downloaded my match logs,
-and from V5 onwards also the public replays. I checked each log export
-against its trailer (row count, byte count and SHA-256). I confirmed
-which version had raced by replaying its frozen source on the recorded
-observations: for races 19 and 20 the replayed actions matched all
-20,192 and 30,655 recorded actions. Then I found the failure in the
-telemetry, changed one thing, tested it, uploaded and activated the new
-version, and watched the next matches. Table 1 summarises the six
-versions.</p>
+<p>I used the same process for every version. After a batch of races I
+downloaded my logs, and from V5 on I also downloaded the public replays.
+First I checked that each log was complete, using the row count, byte
+count and SHA-256 written at the end of the file. Then I checked which
+version had actually raced by running the saved copy of that version on
+the recorded observations and comparing its actions with the recorded
+ones. For races 19 and 20, all 20,192 and all 30,655 actions matched.
+After that I looked for where things went wrong, changed one thing,
+tested it, uploaded and activated the new version, and watched the next
+races. Table 1 shows what each version changed.</p>
 <p class="tcap">
-Table 1: Versions, the evidence behind each change, and the result.
+Table 1: What each version fixed and what happened.
 </p>
 <table>
 <colgroup>
@@ -135,7 +145,7 @@ Table 1: Versions, the evidence behind each change, and the result.
 <thead>
 <tr class="header">
 <th>Version</th>
-<th>Problem (evidence)</th>
+<th>Problem found</th>
 <th>Change</th>
 <th>Result</th>
 </tr>
@@ -143,96 +153,98 @@ Table 1: Versions, the evidence behind each change, and the result.
 <tbody>
 <tr class="odd">
 <td>V1</td>
-<td>Course starter. 4 of 11 races ended in first-lap damage; 1
-disqualified (dry two-compound rule); never more than 3 laps</td>
-<td>—</td>
+<td>Course starter. 4 of 11 races ended with damage on lap 1; 1
+disqualified for the tyre rule; never more than 3 laps</td>
+<td>(none)</td>
 <td>Mean finish 6.16</td>
 </tr>
 <tr class="even">
 <td>V2</td>
-<td>Both grid columns steered to the centre at the start; pit stop
-requested too late; speed cap 162 km/h</td>
-<td>Hold grid lane, then blend; pit window from lap 1; wet waiver; cap
-198 km/h</td>
-<td>No first-lap damage; two races only 2 laps</td>
+<td>Both grid columns drove to the centre at the start; pit stop asked
+too late; speed cap 162 km/h</td>
+<td>Keep grid lane, then move over; pit from lap 1; skip stop in rain;
+cap 198 km/h</td>
+<td>No more lap 1 crashes, but two races only 2 laps</td>
 </tr>
 <tr class="odd">
 <td>V3</td>
-<td>Traffic rules contradicted each other (±2.5 m lanes but a 2.6–2.8 m
+<td>Overtaking rules did not fit together (±2.5 m lanes but 2.6–2.8 m
 clearance); stuck behind slow cars for 84% and 62% of two races</td>
-<td>One 2.8 m clearance rule; pass 3.2 m beside the car ahead; keep the
+<td>One 2.8 m clearance rule; pass 3.2 m beside the other car; keep the
 chosen side</td>
-<td>Traffic delay down to 6.5 s per race; crashed at the Highland
-hairpin</td>
+<td>Time stuck in traffic down to 6.5 s per race, but crashed at the
+Highland hairpin</td>
 </tr>
 <tr class="even">
 <td>V4</td>
-<td>Curvature extrapolated 15–30 m ahead made the car turn in early and
-run 8.6 m wide</td>
-<td>Embedded track map; 0.1 s steering lead; full-lap braking profile;
-force-based pedals</td>
-<td>95th-percentile line error 3.0 → 0.8 m; sliding 23% → 3.7%; too slow
-(2 laps)</td>
+<td>Curvature guessed from 15–30 m ahead, so the car turned in early and
+ran 8.6 m wide</td>
+<td>Real track map in the code; 0.1 s steering lead; braking plan for
+the whole lap; force-based pedals</td>
+<td>95th-percentile distance from line 3.0 → 0.8 m; sliding 23% → 3.7%;
+but too slow (2 laps)</td>
 </tr>
 <tr class="odd">
 <td>V5</td>
-<td>Acceleration capped at 5·grip (about 2.75 m/s² in the wet)</td>
-<td>Allow up to 10·grip when stable; give way to lapping cars</td>
+<td>Acceleration limited to 5·grip (about 2.75 m/s² in the wet)</td>
+<td>Up to 10·grip when stable; let lapping cars pass</td>
 <td>Still 3 laps; 34–63% slower than the winner</td>
 </tr>
 <tr class="even">
 <td>V6</td>
-<td>Replays showed V5 used only 40–50% of the car’s grip, braking and
+<td>Replays showed V5 only used 40–50% of the car’s grip, braking and
 speed</td>
-<td>Budgets raised to about 70% of what the field achieves; full
+<td>All limits raised to about 70% of what other cars reach; full
 throttle; grip trust</td>
 <td>25% slower than the winner (median); mean finish 5.63</td>
 </tr>
 </tbody>
 </table>
-<h3 id="v1-to-v3-finishing-the-race">2.2 V1 to V3: finishing the
-race</h3>
-<p>My first analysis covered 11 starter races and 199,187 decisions.
-Speed was not the first problem; reliability was. Four races ended with
-first-lap damage because both grid columns steered straight for the
-centre line, one race was disqualified for the dry two-compound rule,
-and no race reached four laps. V2 fixed the start, the pit timing and
-the wet tyre plan. It removed the first-lap crashes but introduced a
-traffic bug: the car could not get past a slow car in the middle of the
-road. The V2 tests had only checked that every action was legal, never
-that a pass actually happened, so for V3 I added closed-loop passing
-tests.</p>
-<h3 id="v3-to-v4-one-crash-traced-frame-by-frame">2.3 V3 to V4: one
-crash, traced frame by frame</h3>
-<p>V3 crashed alone at the 230 m hairpin in race 19 (Highland). The
-frame-by-frame trace showed why. The curvature estimate, extrapolated
-from 15 m and 30 m ahead, was wrong at the corner entry. The fixed 15 m
-steering look-ahead turned the car in early. The speed limit was
-released before the turn was finished, and on the third lap the car ran
-8.6 m wide. V4 replaced the estimate with the exact public map. On the
-same corner, in heavier rain, the car then stayed within 0.84 m of its
-line, and sliding time fell from 23.3% to 3.7%.</p>
-<h3 id="v4-to-v6-from-safe-to-fast">2.4 V4 to V6: from safe to fast</h3>
-<p>V4 and V5 no longer crashed, but they finished only two or three
-laps. To see how much faster the car could go, I used the public
-replays, which contain 24 Hz telemetry for all ten cars. Across 21 races
-(about 3.8 million car frames), the field reached about 2.5 g of
-cornering and 2.6–3.0 g of braking in the dry, about 1.4 g of cornering
-in full rain, and about 92 m/s top speed. V5 used 1.1 g of cornering,
-0.6 g of braking and topped out at its own 216 km/h cap. It almost never
-used full throttle. Its time loss was spread over the whole lap: on one
-Parkland lap it lost 9.6 s in corners, 10.3 s under braking and 12.3 s
-on the straights.</p>
-<p>V6 therefore raised every budget at once (Table 2). The new dry
-cornering budget of 17 m/s² equals what the top three cars sustain at
-their 90th percentile in races without incidents.</p>
+<h3 id="v1-to-v3-getting-to-the-finish">2.2 V1 to V3: getting to the
+finish</h3>
+<p>I started by looking at 11 races with the starter code (199,187
+decisions). The main problem was not speed but finishing at all. Four
+races ended with damage on the first lap, because both rows of the grid
+steered straight to the centre line at the same time. One race was
+disqualified because the car never changed tyres, and no race reached
+four laps. V2 fixed the start, the pit timing and the rain tyre plan,
+and the first-lap crashes stopped. But it also brought a new bug: the
+car could not get past a slow car driving in the middle of the road. My
+V2 tests only checked that the actions were valid. They never checked
+that an overtake actually worked, so for V3 I added tests that drive a
+full pass.</p>
+<h3 id="v3-to-v4-one-crash-studied-frame-by-frame">2.3 V3 to V4: one
+crash, studied frame by frame</h3>
+<p>In race 19 on Highland, V3 crashed on its own at the hairpin at 230
+m. I went through the log frame by frame. The curvature was estimated
+from points 15 m and 30 m ahead, and this estimate was wrong at the
+corner entry. The steering also looked a fixed 15 m ahead, so the car
+turned in too early. Then the speed limit was lifted before the corner
+was finished, and on the third lap the car went 8.6 m wide. V4 used the
+exact public map instead. On the same corner, in even wetter conditions,
+the car then stayed within 0.84 m of its line, and sliding time dropped
+from 23.3% to 3.7%.</p>
+<h3 id="v4-to-v6-making-it-fast">2.4 V4 to V6: making it fast</h3>
+<p>V4 and V5 did not crash anymore, but they only finished two or three
+laps, so I needed to find out how fast the car could really go. The
+platform has public replays with data for all ten cars at 24 Hz, so I
+used those. In 21 races (about 3.8 million car frames), the other cars
+reached about 2.5 g in corners and 2.6–3.0 g under braking in the dry,
+about 1.4 g in corners in full rain, and around 92 m/s top speed. My V5
+only used 1.1 g in corners and 0.6 g of braking, and it stopped at its
+own 216 km/h limit. It also almost never used full throttle. The lost
+time was everywhere on the lap: on one Parkland lap it lost 9.6 s in
+corners, 10.3 s under braking and 12.3 s on straights.</p>
+<p>So in V6 I raised all the limits together (Table 2). The new dry
+cornering limit of 17 m/s² is the same as the 90th percentile of what
+the top three cars use in races where they had no incidents.</p>
 <p class="tcap">
-Table 2: Main V5 → V6 changes.
+Table 2: Main changes from V5 to V6.
 </p>
 <table>
 <thead>
 <tr class="header">
-<th>Budget</th>
+<th>Limit</th>
 <th>V5</th>
 <th>V6</th>
 </tr>
@@ -265,88 +277,93 @@ Table 2: Main V5 → V6 changes.
 </tr>
 </tbody>
 </table>
-<p>I checked the new budgets in two ways. First, I compared V6’s planned
-speed at the slowest point of every corner, in dry and in heavy rain (76
-cases), with the fastest lap any incident-free car had driven there.
-With the old wet factor, V6 was faster than every clean lap in about
-half the Highland and Crossover corners in heavy rain, so I raised the
-wet grip loss from 0.45 to 0.55. After that change only four cases were
-above the fastest clean lap, each by less than 1 km/h. Second, I built a
-bicycle model of the car calibrated from the replays. It reproduced V5’s
-real best laps to within 5–8%. In this model V6 was 15–25% faster on
-every circuit and in every weather (Figure 2), and it stayed on the road
-in all 36 runs. It also stayed on the road in 11 of 12 runs with grip
-set below V6’s own plan, because the grip-trust factor slowed it
-down.</p>
+<p>I tested the new limits in two ways. First, I compared V6’s planned
+speed at the slowest point of each corner with the fastest lap any car
+drove there without an incident. I did this for every corner in dry and
+heavy rain, 76 cases in total. With the old rain factor, V6 would have
+been faster than every clean lap in about half the Highland and
+Crossover corners in heavy rain. Because of this I changed the rain
+factor from 0.45 to 0.55. After the change, only four cases were above
+the fastest clean lap, and each by less than 1 km/h. Second, I made a
+simple bicycle model of the car and set its limits from the replay data.
+It got V5’s real best laps right to within 5–8%. In this model V6 was
+15–25% faster on every track and in every weather (Figure 2), and it
+stayed on the road in all 36 runs. When I made the model’s grip lower
+than what V6 plans for, V6 still stayed on the road in 11 of 12 runs,
+because the grip-trust value slowed it down.</p>
 <figure>
 <img src="figures/fig5_model_laps.png">
 <figcaption>
-Figure 2: Lap times in the calibrated model, V5 against V6.
+Figure 2: Lap times of V5 and V6 in my calibrated model.
 </figcaption>
 </figure>
 <h3 id="my-role-and-the-ai-assistants">2.5 My role and the AI
 assistants</h3>
-<p>I set the direction of this project. I decided to make the car finish
-reliably before making it fast, which shaped V2 to V5. After V5 I
-noticed that my ranking was falling even though the car no longer
-crashed. I suspected the car had become too cautious, and instead of
-comparing it with my previous version I compared it with the whole
-field. That analysis led to V6. I also kept each change small enough to
-judge. For V3, I raced only the traffic fix and kept a proposed
-corner-throttle change as a separate experiment, and I never changed the
-car design. Every version was released by me: I reviewed the evidence
-and test results, uploaded and activated it, and checked in the next
-matches that it was really the version racing.</p>
-<p>I used several AI coding assistants and gave each a clear job. A
-desktop assistant in my local environment worked on V1 to V5. A
-cloud-based assistant analysed the public replays and built V6. My
-private training logs stay on my own computer, so a separate local
-assistant checked those, and I passed the results between the two. When
-I moved work from one assistant to another, I had the previous one write
-a handover document (versions, hashes, rules learned, pitfalls, open
-questions). I reviewed it before passing it on. The git repository, with
-frozen versions, a written rationale per version and the tests, let any
-assistant continue from where the last one stopped. I treated their
-conclusions as claims to check: the handover said that V5’s effect on
-the platform had not been verified, so I had the next assistant check it
-against replays before changing anything. That check found the 40–50%
-gap.</p>
-<p>The assistants did most of the bulk work: log parsers, statistics
-over hundreds of thousands of observations, replay downloads, code
-drafts, the 148 regression tests, and first drafts of the version
-notes.</p>
-<p>I took four lessons from this. First, ask for behavioural tests, not
-just interface tests: the V2 tests passed while the car could not
-overtake. Second, caution adds up. Each version added a
-reasonable-looking margin, and together they left the car at 40–50% of
-its capability. I only saw this by comparing with the whole field.
-Third, a local simulator needs real data behind it. Calibrating mine
-from replays, and checking it against my own lap times, made its
-V5-versus-V6 comparison useful. Fourth, decisions and evidence have to
-be written down; switching assistants worked because nothing important
-lived only in a conversation.</p>
+<p>I made the main decisions in this project. At the beginning I decided
+that the car should first finish races reliably and only then get
+faster, and this is what V2 to V5 were about. After V5, I saw that my
+ranking was going down even though the car did not crash anymore. I
+thought the car had become too careful, so instead of comparing it with
+my previous version, I compared it with all the other cars. That is how
+I found the problems that V6 fixed. I also tried to keep each change
+small, so that I could tell what it did. For example, in V3 an assistant
+suggested both a traffic fix and a change to corner throttle, but I only
+raced the traffic fix and kept the other one as a separate test. I also
+never changed the car design. Every version was released by me: I read
+the evidence and test results, uploaded the code, activated it, and
+checked in the next races that it was really running.</p>
+<p>I worked with several AI coding assistants and gave each of them a
+specific job. A desktop assistant on my own computer helped with V1 to
+V5. A cloud-based assistant analysed the public replays and wrote V6.
+Because my private training logs are only on my computer, I used a
+separate local assistant to check them, and I passed the results between
+the two. When I moved the work to a new assistant, I asked the old one
+to write a handover document with the versions, hashes, rules we had
+learned, mistakes to avoid and open questions. I read it before giving
+it to the next one. The git repository, with saved copies of every
+version, a note for each version and the tests, meant that any assistant
+could carry on from where the previous one stopped. I also did not just
+accept what the assistants said. For example, the handover said that
+V5’s effect on the platform had not been checked yet, so I had the next
+assistant check it with the replays before changing anything. That check
+is what showed the 40–50% gap.</p>
+<p>The assistants did a lot of the routine work: writing log parsers,
+running statistics over hundreds of thousands of observations,
+downloading replays, drafting code, writing the 148 tests and writing
+first drafts of the version notes.</p>
+<p>I learned four things from working like this. First, tests should
+check behaviour, not only the output format. The V2 tests all passed
+even though the car could not overtake. Second, being careful adds up.
+Every version added a safety margin that looked sensible on its own, but
+together they left the car at only 40–50% of what it could do. I only
+noticed this when I compared my car with everyone else’s. Third, a local
+simulator is only useful if it is based on real data. Mine became useful
+after I set its limits from the replays and checked it against my own
+lap times. Fourth, decisions and evidence need to be written down.
+Changing assistants worked only because nothing important was kept just
+in a chat.</p>
 <h2 id="results-and-reflection">3. Results and reflection</h2>
 <h3 id="ranking-trend">3.1 Ranking trend</h3>
-<p>Figure 3 shows my finishing position in every match, taken from the
-platform’s public match history. Single races vary a lot, but the
-average improved:</p>
+<p>Figure 3 shows my finishing position in every race, taken from the
+platform’s public match history. Single results jump around a lot, but
+the average got better:</p>
 <ul>
 <li>V1 averaged 6.16 over 32 races.</li>
 <li>V2 averaged 5.82 over 11 races.</li>
-<li>V3–V5 dropped back to 6.13 over 23 races: V3 crashed, and V4 and V5
-were too slow to finish four laps.</li>
-<li>V6 averaged 5.63 over 249 races, the best of all versions, and held
-that level from the first half of its period (5.67) to the second
-(5.60).</li>
+<li>V3 to V5 went back to 6.13 over 23 races, because V3 crashed and V4
+and V5 were too slow to finish four laps.</li>
+<li>V6 averaged 5.63 over 249 races, the best of all my versions. It was
+about the same in the first half of its period (5.67) and the second
+half (5.60).</li>
 </ul>
-<p>My platform rating rose from 1596.6 after the first starter races to
-about 1690 by the end of the competition. Overall the gain was about
-half a place per race (Table 3).</p>
+<p>My platform rating also went up, from 1596.6 after the first starter
+races to about 1690 at the end of the competition. Overall, V6 finished
+about half a place higher per race than V3 to V5 (Table 3).</p>
 <figure>
 <img src="figures/fig2_rank_trend.png">
 <figcaption>
-Figure 3: Finishing position per race (dots), 12-race moving average
-(line), and mean per version (right).
+Figure 3: My finishing position in each race (dots), the 12-race moving
+average (line) and the mean for each version (right).
 </figcaption>
 </figure>
 <p class="tcap">
@@ -399,86 +416,87 @@ Table 3: Finishing positions by version.
 </tbody>
 </table>
 <h3 id="pace">3.2 Pace</h3>
-<p>The telemetry shows the improvement more clearly than the positions
-do. I compared all 21 V5 races I had analysed with 24 V6 races spread
-evenly over its period (Figures 4 and 5). The median best race lap went
-from 45.8% slower than the winner to 24.8%: Parkland improved from 63%
-to 27%, Highland from 47% to 22%, and Crossover from 34% to 27%. Top
-speed rose from 217 to 294 km/h, peak braking from 0.53 to 1.03 g, and
-the 99th-percentile cornering load from 0.87 to 1.00 g. V6 finished all
-four laps in 12 of 24 races, against 1 of 21 for V5, and every V6
-qualifying lap was valid, including all ten on Highland, where V5 had
-failed four of seven. Neither version retired with damage, but V6 had
-more contacts (1.88 per race against 1.14), because a faster car meets
-more traffic.</p>
+<p>The improvement is easier to see in the telemetry than in the
+positions. I compared the 21 V5 races I had analysed with 24 V6 races
+spread over the V6 period (Figures 4 and 5). The median best race lap
+went from 45.8% slower than the winner to 24.8% slower. By track,
+Parkland improved from 63% to 27%, Highland from 47% to 22% and
+Crossover from 34% to 27%. Top speed went up from 217 to 294 km/h, peak
+braking from 0.53 to 1.03 g, and the 99th-percentile cornering load from
+0.87 to 1.00 g. V6 finished all four laps in 12 of 24 races, while V5
+did it in only 1 of 21. All V6 qualifying laps were valid, including all
+ten on Highland, where V5 had failed four out of seven. Neither version
+was retired because of damage, but V6 had more contacts (1.88 per race
+compared with 1.14), probably because a faster car runs into more
+traffic.</p>
 <figure>
 <img src="figures/fig3_lap_gap.png">
 <figcaption>
-Figure 4: How much slower my best race lap was than the winner’s, per
-race.
+Figure 4: How much slower my best race lap was than the winner’s, for
+each race.
 </figcaption>
 </figure>
 <figure>
 <img src="figures/fig4_capability.png">
 <figcaption>
-Figure 5: Median values per race for my car (V5, V6) and the race
+Figure 5: Median values per race for my car (V5 and V6) and for the race
 winners.
 </figcaption>
 </figure>
-<p>The weather made a large difference. In the dry (wetness below 0.3),
-V6 finished four laps in 7 of 8 races and was 19.9% off the winner,
-compared with 33.4% for V5. In heavy rain (wetness 0.75 and above), only
-3 of 13 races reached four laps, and the gap was 33.4% (V5: 62.1%).
-Highland in the rain was the worst case: six races, a 29.7% gap, and
-only two or three laps each. This is the cost of the extra wet margin I
-chose in Section 2.4. It also explains why positions improved less than
-lap times: within the same number of laps the order is decided by time,
-so a car that is one lap short in the rain, or still 20% slower in the
-dry, finishes behind the cars that complete four fast laps.</p>
+<p>The weather made a big difference. In dry races (wetness below 0.3),
+V6 finished four laps in 7 of 8 races and was 19.9% slower than the
+winner, compared with 33.4% for V5. In heavy rain (wetness 0.75 or
+more), only 3 of 13 races reached four laps, and the gap was 33.4% (V5:
+62.1%). The worst case was Highland in the rain: six races, a 29.7% gap,
+and only two or three laps each time. This is the price of the extra
+rain margin I added in Section 2.4. It also explains why my positions
+improved less than my lap times. When two cars complete the same number
+of laps, the faster one finishes ahead, so being one lap short in the
+rain, or still 20% slower in the dry, still puts me behind the cars that
+do four fast laps.</p>
 <h3 id="reflection">3.3 Reflection</h3>
-<p>Three decisions worked well: fixing reliability before pace, which
-removed the first-lap crashes (V2) and the solo crash (V4); tying every
-log to a frozen version, so I always knew which code produced which
-result; and using the whole field as the benchmark for V6.</p>
-<p>What I would do differently is move to the whole-field comparison
-much earlier. I spent V4 and V5 tuning a car that was safe but far too
-slow, because I was only comparing it with its own previous version.
-Three improvements I identified were never built. The first is an ERS
-and aero strategy: the winners harvest energy under braking, deploy it
-on straights, and use the low-drag mode for 14–49% of a lap. The second
-is a lighter fuel load: the winners carried 7–20 kg, while I carried 60.
-The third is an optimised racing line, since the winners cut 1–4 m
-towards the apex. I would also update the overtaking logic, which was
-written for a slower car.</p>
-<p>My next versions would add one change at a time, in this order: the
-ERS and aero strategy; about 14 kg of fuel with a fuel-aware low-fuel
-guard; an optimised racing line per circuit; and less restrictive
-overtaking. I would compare each against the previous version on the
-same circuit and in similar weather, using the replay comparison tool I
-built for V6.</p>
+<p>Some of my choices worked well. Fixing reliability first got rid of
+the first-lap crashes (V2) and the solo crash (V4). Checking which
+version produced every log meant I always knew which code gave which
+result. Comparing my car with the whole field was what finally made V6
+much faster.</p>
+<p>If I did this again, I would compare against the other cars much
+earlier. I spent V4 and V5 improving a car that was safe but far too
+slow, because I was only comparing it with my own previous version.
+There were also some ideas I found in the replays but never built. The
+winners recharge the battery when braking, use it on the straights, and
+turn on the low-drag mode for 14–49% of a lap, while my car hardly used
+these modes. They also carried only 7–20 kg of fuel, while I carried 60
+kg, and they cut 1–4 m towards the inside of corners, while my car
+mostly stayed on the centre line. My overtaking logic also still needed
+updating for a faster car.</p>
+<p>If I had more time, I would add these one at a time: first the energy
+and aero modes, then about 14 kg of fuel with a smarter low-fuel check,
+then a racing line for each track, and finally easier overtaking rules.
+I would compare each new version with the previous one on the same track
+and in similar weather, using the replay tool I wrote for V6.</p>
 <h2 id="teamwork">4. Teamwork</h2>
-<p>My course team had one member, so I covered every role: analysing
-logs and replays, choosing what to change, writing and testing the
-driver, and packaging, uploading and monitoring each version. In
-practice I led a small human–AI team. I set the priorities, gave the
-assistants their tasks, combined their results, and was responsible for
-every version that raced (Section 2.5).</p>
-<p>Working this way needed a disciplined process. Every version that
-raced is a git commit with a frozen copy under <code>baselines/</code>,
-and the tests for old versions read those copies, so a new version is
-never accidentally compared with itself. V6 was merged through a pull
-request that I reviewed. Each version also has a written note
-(<code>docs/</code>) with its evidence, its change, what was
-deliberately left unchanged, its tests and its known weaknesses. These
-notes let me, and any assistant I brought in, pick the work up again
-after a break. Releases followed a fixed routine: build the two-file ZIP
-with a manifest, test it in an empty directory, upload it, activate it,
-then confirm from the next replays that the new code is running. V6, for
-example, was confirmed by top speeds above V5’s 216 km/h cap. Matches
-ran every two hours, so I planned my analysis around batches of 6 to 20
-matches.</p>
-<h2 id="appendix-a.-full-v5-v6-parameter-changes">Appendix A. Full V5 →
-V6 parameter changes</h2>
+<p>I was the only member of my course team, so I did all the jobs
+myself: analysing logs and replays, deciding what to change, writing and
+testing the code, and building, uploading and monitoring each version.
+In practice it was a small team of me and the AI assistants. I set the
+priorities, gave the assistants their tasks, put their work together,
+and was responsible for every version that raced (Section 2.5).</p>
+<p>Working like this needed a clear process. Every version that raced
+has its own git commit and a saved copy in <code>baselines/</code>. The
+tests for old versions use these copies, so a new version can never be
+compared with itself by mistake. V6 was merged through a pull request
+that I reviewed. Each version also has a note in <code>docs/</code> that
+explains the evidence, the change, what I chose not to change, the tests
+and the known problems. These notes made it easy for me, and for any
+assistant, to pick up the work again after a break. For each release I
+followed the same steps: build the two-file ZIP with a manifest, test it
+in an empty folder, upload it, activate it, and then check in the next
+replays that the new code was really running. For V6, I could see this
+because the top speed was above V5’s 216 km/h limit. Races ran every two
+hours, so I usually analysed them in batches of 6 to 20.</p>
+<h2 id="appendix-a.-all-v5-v6-parameter-changes">Appendix A. All V5 → V6
+parameter changes</h2>
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -494,17 +512,17 @@ V6 parameter changes</h2>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Cornering budget</td>
+<td>Cornering limit</td>
 <td>10 / 11 / 12 m/s² by curvature</td>
 <td>13 (radius &lt; 20 m) / 17 m/s²</td>
 </tr>
 <tr class="even">
-<td>Braking budget</td>
+<td>Braking limit</td>
 <td>5.5 m/s²</td>
 <td>14 m/s²</td>
 </tr>
 <tr class="odd">
-<td>Brake execution limit</td>
+<td>Brake command limit</td>
 <td>−8·grip</td>
 <td>−18·grip</td>
 </tr>
@@ -514,7 +532,7 @@ V6 parameter changes</h2>
 <td>90 m/s (324 km/h)</td>
 </tr>
 <tr class="odd">
-<td>Acceleration budget</td>
+<td>Acceleration limit</td>
 <td>5·grip (10·grip when stable)</td>
 <td>12·grip; full throttle on stable straights</td>
 </tr>
@@ -524,31 +542,32 @@ V6 parameter changes</h2>
 <td>0.55</td>
 </tr>
 <tr class="odd">
-<td>Online grip trust</td>
-<td>—</td>
+<td>Grip trust</td>
+<td>(none)</td>
 <td>0.70–1.00, lowered by sliding</td>
 </tr>
 <tr class="even">
-<td>Steering, traffic, pits, design</td>
-<td>—</td>
-<td>unchanged</td>
+<td>Steering, traffic, pits, car design</td>
+<td>(unchanged)</td>
+<td>(unchanged)</td>
 </tr>
 </tbody>
 </table>
 <h2 id="appendix-b.-testing-and-tools">Appendix B. Testing and
 tools</h2>
-<p>V6 passes 148 unit and regression tests: 128 cover the frozen V1–V5,
-and 20 are new V6 tests. The new tests cover the action format, the
-budgets, the full-throttle conditions, the grip-trust factor, the replay
-corner check and full laps in the calibrated model. The submission is
-<code>agent.py</code> and <code>design.json</code> (65,251 bytes). It
-takes about 35 µs per decision, about 1.2 s of CPU per match.</p>
-<p>The tools are in the repository:</p>
+<p>V6 passes 148 unit and regression tests. 128 of them test the saved
+versions V1 to V5, and 20 are new tests for V6. The new tests check the
+action format, the new limits, when full throttle is used, the
+grip-trust value, the corner check against the replays, and full laps in
+the model. The submission contains only <code>agent.py</code> and
+<code>design.json</code> (65,251 bytes). One decision takes about 35 µs,
+so a whole race uses about 1.2 s of CPU.</p>
+<p>These tools are in the repository:</p>
 <ul>
 <li><code>tools/replay_analysis.py</code> downloads and compares public
 replays.</li>
 <li><code>tools/feedback_v6.py</code> is the calibrated model.</li>
-<li><code>report/collect_data.py</code> gathers the data for this
+<li><code>report/collect_data.py</code> collects the data for this
 report.</li>
 <li><code>report/make_figures.py</code> draws the figures.</li>
 </ul>
