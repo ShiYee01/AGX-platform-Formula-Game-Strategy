@@ -14,14 +14,16 @@ The driver returns seven fields: `throttle`, `brake`, `steer`, `ers_mode`, `aero
 
 I submitted six main versions. The final one is **V6**. It is a two-file ZIP whose `agent.py` uses only Python's standard `math` module, with the public circuit geometry embedded as constants. The car design was kept identical to the course example throughout (Section 2.6).
 
-| Version | Platform version ID | Git commit | `agent.py` SHA-256 (prefix) | Raced (UTC) |
+| Version | Platform version ID / bundle | Git commit | `agent.py` SHA-256 (prefix) | Raced (UTC) |
 |---|---|---|---|---|
 | V1 (course starter) | `eb60e4b4-59c6-4459-9320-6e2546182862` | `4c24b06` | `fec53b35…` | 13 – 16 Nov |
 | V2 | `41ceca59-9616-4483-992b-2af98c777467` | `22b3d5f` | `74ba0411…` | 16 – 17 Nov |
 | V3 | `c3db22dc-7e2e-4c14-beb6-4bf2da9a1426` | `edc22c2` | `133f9982…` | 17 Nov |
 | V4 | `187966a5-1dc3-48ec-bfaf-afba5e275001` | `ad7f0e8` | `b888ee5e…` | 17 Nov |
-| V5 | **[to be filled]** | `46f1345` | `8fd6c6dd…` | 17 – 19 Nov |
-| **V6 (final)** | **[to be filled]** | `0254da1` (merged `73a4361`) | `d1640a8c…` | 19 Nov – 15 Dec |
+| V5 | `7da3bf3fba9b` (bundle) | `46f1345` | `8fd6c6dd…` | 17 – 19 Nov |
+| **V6 (final)** | `37eae42f1e81` (bundle) | `0254da1` (merged `73a4361`) | `d1640a8c…` | 19 Nov – 15 Dec |
+
+For V5 and V6 the platform identifier shown is the bundle ID: the first 12 hex digits of the uploaded ZIP's SHA-256. These match my build manifests (V6 ZIP SHA-256 `37eae42f1e81bc8c…`).
 
 Every version that raced is frozen in the repository under `baselines/v1 … v5/`, and V6 is in `agent/`. This made it possible to check which version produced each downloaded log, by replaying the frozen source on the recorded observations and comparing its actions with the recorded ones.
 
