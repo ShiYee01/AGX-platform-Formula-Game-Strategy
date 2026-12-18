@@ -67,7 +67,7 @@ example throughout (Section 2.6).</p>
 <thead>
 <tr class="header">
 <th>Version</th>
-<th>Platform version ID / bundle</th>
+<th>Platform version ID</th>
 <th>Git commit</th>
 <th><code>agent.py</code> SHA-256 (prefix)</th>
 <th>Raced (UTC)</th>
@@ -76,51 +76,50 @@ example throughout (Section 2.6).</p>
 <tbody>
 <tr class="odd">
 <td>V1 (course starter)</td>
-<td><code>eb60e4b4-59c6-4459-9320-6e2546182862</code></td>
+<td><code>09462bacf079</code></td>
 <td><code>4c24b06</code></td>
 <td><code>fec53b35…</code></td>
 <td>13 – 16 Nov</td>
 </tr>
 <tr class="even">
 <td>V2</td>
-<td><code>41ceca59-9616-4483-992b-2af98c777467</code></td>
+<td><code>46723e3bc9c1</code></td>
 <td><code>22b3d5f</code></td>
 <td><code>74ba0411…</code></td>
 <td>16 – 17 Nov</td>
 </tr>
 <tr class="odd">
 <td>V3</td>
-<td><code>c3db22dc-7e2e-4c14-beb6-4bf2da9a1426</code></td>
+<td><code>7985a706c2c1</code></td>
 <td><code>edc22c2</code></td>
 <td><code>133f9982…</code></td>
 <td>17 Nov</td>
 </tr>
 <tr class="even">
 <td>V4</td>
-<td><code>187966a5-1dc3-48ec-bfaf-afba5e275001</code></td>
+<td><code>6f145c2b9d35</code></td>
 <td><code>ad7f0e8</code></td>
 <td><code>b888ee5e…</code></td>
 <td>17 Nov</td>
 </tr>
 <tr class="odd">
 <td>V5</td>
-<td><code>7da3bf3fba9b</code> (bundle)</td>
+<td><code>7da3bf3fba9b</code></td>
 <td><code>46f1345</code></td>
 <td><code>8fd6c6dd…</code></td>
 <td>17 – 19 Nov</td>
 </tr>
 <tr class="even">
 <td><strong>V6 (final)</strong></td>
-<td><code>37eae42f1e81</code> (bundle)</td>
+<td><code>37eae42f1e81</code></td>
 <td><code>0254da1</code> (merged <code>73a4361</code>)</td>
 <td><code>d1640a8c…</code></td>
 <td>19 Nov – 15 Dec</td>
 </tr>
 </tbody>
 </table>
-<p>For V5 and V6 the platform identifier shown is the bundle ID: the
-first 12 hex digits of the uploaded ZIP’s SHA-256. These match my build
-manifests (V6 ZIP SHA-256 <code>37eae42f1e81bc8c…</code>).</p>
+<p>Version IDs are the identifiers shown for each accepted upload on the
+AGX submission page.</p>
 <p>Every version that raced is frozen in the repository under
 <code>baselines/v1 … v5/</code>, and V6 is in <code>agent/</code>. This
 made it possible to check which version produced each downloaded log, by
