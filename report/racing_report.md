@@ -169,29 +169,34 @@ Two checks guarded the change:
 
 <figure><img src="figures/fig5_model_laps.png"><figcaption>Figure 2. Calibrated-model lap times, V5 vs V6 (nominal case). The model is not the platform engine; it was used only to compare versions before uploading.</figcaption></figure>
 
-### 3.5 How AI tools were used
-I used AI coding assistants throughout:
+### 3.5 My role, and how I directed several AI assistants
+The direction, priorities and judgement in this project were mine. AI assistants were tools I directed: they made each iteration faster, but they did not decide what to change, what to ship, or when a result was good enough.
 
-- writing the log parsers;
-- running the statistical analysis (envelopes, matched comparisons, corner tables);
-- drafting and refactoring the controller code;
-- generating the test suites (148 unit and regression tests by V6);
-- writing the change rationales for each version.
+**What I decided and did:**
 
-The assistants were very effective at bulk work: replaying hundreds of thousands of observations, querying the replay API, and keeping the 2,400-line driver consistent.
+- **Set the order of goals.** I decided to finish reliably first and chase pace second. That order shaped V2 to V5.
+- **Spotted when the strategy had to change.** After V5, I noticed my ranking falling even though the car no longer crashed. I concluded that the car had become too cautious, and asked for a comparison against the whole field rather than against my previous version. That analysis became the basis of V6.
+- **Kept each change small and readable.** For V3, an assistant offered both a traffic fix and a corner-throttle change. I raced only the traffic fix and kept the corner change as a separate, unraced experiment, so its effect on results could be read cleanly. For the same reason, I kept the car design fixed in every version.
+- **Approved and released every version myself.** I reviewed each proposed change against its evidence and test results, then uploaded it, activated it and checked from the next matches that it was really racing. V6 went into the main branch only after I reviewed and merged its pull request.
 
-I kept these decisions and checks for myself:
+**How I organised the AI assistants.** I used more than one assistant, each with a defined job, and I was the person connecting them:
 
-- choosing which problem to tackle next, and how aggressive each version should be (for example, choosing to finish reliably before chasing pace);
-- uploading, activating each version and checking it on the platform;
-- deciding to keep the car design fixed;
-- requiring that every claim be backed by a log, a replay or a test.
+- **Different assistants for different jobs.**
+  - V1 to V5: a desktop AI assistant in my local development environment did the log analysis and code.
+  - From V5 onwards: a cloud-based coding assistant analysed the public replays and built V6 and its tests.
+  - My private training logs stay on my own computer, which the cloud assistant could not reach. I assigned their checking to a separate local assistant and relayed the results between the two.
+- **Written handovers.** When I moved the work to a new assistant, I had the previous one write a structured handover document: versions and hashes, rules learned, analysis pitfalls and open questions. I reviewed it before passing it on, so the project's knowledge stayed with me and the repository, not with any single tool.
+- **The repository as shared memory.** Frozen versions, written rationales for each version, and tests meant that any assistant could continue from where the last one stopped. It also meant I could check new work against old evidence.
+- **Claims are hypotheses until data supports them.** For example, the handover stated that V5's effect on the platform had not been verified. I had the next assistant check that against replays before proposing any new change. That check is what revealed the 40–50% capability gap.
 
-Three lessons about using AI for this kind of work:
+**What the assistants did.** They did the bulk work: log parsers, statistical analyses over hundreds of thousands of observations, replay downloads, code drafts and refactoring, 148 regression tests, and first drafts of the change rationales.
+
+**What I learned about working with AI:**
 
 1. **Ask for behavioural tests, not just interface tests.** Tests that only checked the interface let the V2 traffic contradiction through. Only closed-loop scenarios caught it.
-2. **Caution compounds.** Each version added sensible safety margins: a 0.45 wet factor, 10 m/s² cornering, 5.5 m/s² braking, 5·grip acceleration. Together they produced a car at 40–50% of its capability. Comparing against the whole field, rather than against my own previous version, exposed this.
-3. **Local models need an external anchor.** The original starter-kit simulator used guessed limits. Calibrating it from replays, and checking it against my own real lap times, made its V5-vs-V6 comparison trustworthy. It still did not replace platform results.
+2. **Caution compounds.** Each version added sensible-looking safety margins: a 0.45 wet factor, 10 m/s² cornering, 5.5 m/s² braking, 5·grip acceleration. Together they produced a car at 40–50% of its capability. I found this only by comparing against the whole field, not against my own previous version.
+3. **Local models need an external anchor.** Calibrating the simulator from replays, and checking it against my own real lap times, made its V5-vs-V6 comparison trustworthy. It still did not replace platform results.
+4. **Context must be written down.** Switching assistants only worked because the evidence, decisions and open questions were recorded in documents and in the repository. Nothing important lived only in a conversation.
 
 ## 4. Results and reflection
 
@@ -276,10 +281,10 @@ I was a one-person course team, so I held every role:
 - developer and tester (driver code, tools, tests);
 - release manager (packaging, uploading, activating each version and monitoring its matches).
 
-Working alone made a disciplined process essential:
+In practice I ran a small human–AI team. I was the lead: I set the priorities, gave the AI assistants their tasks, combined their outputs, and was accountable for every version that raced (Section 3.5). Working this way made a disciplined process essential:
 
 - **Version control.** Every raced version is a git commit with a frozen copy under `baselines/`. Tests for older versions read the frozen copies, so a new version can never be silently compared with itself. V6 was merged through a reviewed pull request.
-- **Decision log.** Each version has a written rationale (`docs/V2…V6`) recording the evidence, the change, what was deliberately kept, the tests and the known limitations. This let me resume after breaks without losing context.
+- **Decision log.** Each version has a written rationale (`docs/V2…V6`) recording the evidence, the change, what was deliberately kept, the tests and the known limitations. This let me, and any assistant I brought in, resume after a break without losing context.
 - **Release routine.** Build the two-file ZIP with a manifest (size and SHA-256), smoke-test it in an isolated directory, upload it, wait for admission, click *Use this version in competition*, then confirm from the next replays that the new code is really racing. (V6 was confirmed by top speeds above V5's hard 216 km/h cap.)
 - **Time management.** Matches run every two hours, so I batched analysis around downloads of 6–20 matches. I accepted that one person cannot iterate as quickly as larger teams, and put more weight on getting each change right.
 
