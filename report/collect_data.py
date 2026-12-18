@@ -39,7 +39,7 @@ def version_of(t, v6_start):
     return 'after'
 
 
-def retry(fn, *args, tries=8):
+def retry(fn, *args, tries=4):
     for i in range(tries):
         try:
             return fn(*args)
@@ -128,7 +128,7 @@ def main():
     hist_map = ra.load_history(a.cache)
     for job in sample:
         try:
-            retry(ra.extract, job, a.cache)
+            retry(ra.extract, job, a.cache, tries=2)
             v6_metrics.append(match_metrics(ra.Match(a.cache, job, hist_map, a.me)))
             print('V6', job, flush=True)
         except Exception as exc:
@@ -146,7 +146,7 @@ def main():
                telemetry=dict(v5=v5_metrics, v6=v6_metrics))
     dest = ROOT / 'report/data/results.json'
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    dest.write_text(json.dumps(out, indent=1, ensure_ascii=False, default=float))
     print(json.dumps(per_version, indent=1))
     print('V6 start', v6_start, 'telemetry v5', len(v5_metrics), 'v6', len(v6_metrics))
 

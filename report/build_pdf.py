@@ -1,16 +1,16 @@
 """Render report/racing_report.md to report/COMP7608A_Racing_Report.pdf.
 
-pandoc (Markdown -> standalone HTML) then Playwright Chromium (HTML -> A4 PDF).
+pandoc (Markdown -> standalone HTML) then Node Playwright Chromium (HTML -> A4 PDF).
 """
+import json
+import os
 import subprocess
 from pathlib import Path
-
-from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
 CSS = """
 @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
-html { font-family: 'Noto Serif', 'DejaVu Serif', Georgia, serif; font-size: 10.3pt; color: #1f2a2e; line-height: 1.42; }
+html { font-family: 'Noto Serif', 'DejaVu Serif', Georgia, serif; font-size: 10pt; color: #1f2a2e; line-height: 1.38; }
 body { margin: 0; }
 h1 { font-family: 'Noto Sans', 'DejaVu Sans', sans-serif; font-size: 19pt; margin: 0 0 2pt; color: #16302e; }
 h2 { font-family: 'Noto Sans', 'DejaVu Sans', sans-serif; font-size: 13pt; margin: 16pt 0 5pt; color: #16302e;
@@ -24,6 +24,7 @@ th { background: #24423f; color: #fff; text-align: left; font-family: 'Noto Sans
 td { border-bottom: 1px solid #d9dfde; padding: 2.6pt 5pt; vertical-align: top; }
 tr:nth-child(even) td { background: #f4f7f6; }
 code { font-family: 'DejaVu Sans Mono', monospace; font-size: 8.2pt; background: #eef2f1; padding: 0 2pt; border-radius: 2px; }
+th code { background: transparent; color: #fff; padding: 0; }
 pre { background: #eef2f1; padding: 5pt 7pt; font-size: 8pt; border-radius: 3px; break-inside: avoid; white-space: pre-wrap; }
 pre code { background: none; padding: 0; }
 figure { margin: 6pt 0 10pt; break-inside: avoid; text-align: center; }
@@ -43,16 +44,22 @@ def main():
                     '--metadata', 'pagetitle=COMP7608A Formula Racing Report', '--resource-path', str(HERE)],
                    check=True)
     pdf = HERE / 'COMP7608A_Racing_Report.pdf'
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page()
-        page.goto(html.as_uri(), wait_until='networkidle')
-        page.pdf(path=str(pdf), format='A4', print_background=True, display_header_footer=True,
-                 header_template='<span></span>',
-                 footer_template='<div style="font-size:7.5pt;color:#7a8584;width:100%;text-align:center;">'
-                                 '<span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-                 margin=dict(top='17mm', bottom='17mm', left='16mm', right='16mm'))
-        browser.close()
+    footer = ('<div style="font-size:7.5pt;color:#7a8584;width:100%;text-align:center;">'
+              '<span class="pageNumber"></span> / <span class="totalPages"></span></div>')
+    js = f"""
+const {{ chromium }} = require('playwright');
+(async () => {{
+  const b = await chromium.launch();
+  const p = await b.newPage();
+  await p.goto({json.dumps(html.as_uri())}, {{ waitUntil: 'networkidle' }});
+  await p.pdf({{ path: {json.dumps(str(pdf))}, format: 'A4', printBackground: true,
+    displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: {json.dumps(footer)},
+    margin: {{ top: '17mm', bottom: '17mm', left: '16mm', right: '16mm' }} }});
+  await b.close();
+}})();
+"""
+    npm_root = subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run(['node', '-e', js], check=True, env={**os.environ, 'NODE_PATH': npm_root})
     print('wrote', pdf)
 
 

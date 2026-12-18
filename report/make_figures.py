@@ -32,7 +32,7 @@ def pipeline():
     fig, ax = plt.subplots(figsize=(7.2, 2.6))
     ax.axis('off')
     ax.set_xlim(0, 10)
-    ax.set_ylim(0, 3.2)
+    ax.set_ylim(0, 3.45)
     boxes = [
         (0.1, 1.9, 'Observation\n(self, preview,\nweather, rivals)', '#eef1f2'),
         (2.1, 1.9, 'Map match +\nspeed profile\n(curvature, braking)', '#e2efed'),
@@ -41,7 +41,7 @@ def pipeline():
         (8.1, 1.9, 'Pedals + ERS\n(force model,\nfull throttle)', '#e2efed'),
         (2.1, 0.25, 'Grip budget\nwetness x wear x\nonline grip trust', '#f6ead9'),
         (5.1, 0.25, 'Safety guards\n(off-line, spin,\nlow fuel, pit lane)', '#f6ead9'),
-        (8.1, 0.25, 'Pit / tyre rules\n(dry two-compound,\nwet waiver)', '#f6ead9'),
+        (8.1, 0.25, 'Pit / tyre rules\n(dry: two compounds;\nwet: waiver)', '#f6ead9'),
     ]
     for x, y, text, color in boxes:
         ax.add_patch(FancyBboxPatch((x, y), 1.8, 1.05, boxstyle='round,pad=0.03,rounding_size=0.08',
@@ -54,7 +54,7 @@ def pipeline():
         ax.annotate('', xy=(x, 1.9), xytext=(x, 1.3), arrowprops=dict(arrowstyle='->', color=MUTED, lw=.8))
     ax.annotate('', xy=(5.0, 1.9), xytext=(6.0, 1.3), arrowprops=dict(arrowstyle='->', color=MUTED, lw=.8))
     ax.annotate('', xy=(9.0, 1.9), xytext=(6.9, 1.3), arrowprops=dict(arrowstyle='->', color=MUTED, lw=.8))
-    ax.text(9.95, 3.1, '7-field action @ 30 Hz', ha='right', va='top', fontsize=7.5, color=MUTED)
+    ax.text(9.9, 3.4, 'output: 7-field action at 30 Hz', ha='right', va='top', fontsize=7.5, color=MUTED)
     save(fig, 'fig1_pipeline.png')
 
 
@@ -64,28 +64,34 @@ def rank_trend():
     r = np.array([x['rank'] for x in s], float)
     w = 12
     roll = np.convolve(r, np.ones(w) / w, mode='valid')
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.4, 2.7), gridspec_kw=dict(width_ratios=[2.2, 1]))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.4, 2.8), gridspec_kw=dict(width_ratios=[2.2, 1]))
+    from matplotlib.patches import Patch
+    handles = []
     for v in ('V1', 'V2', 'V3-V5', 'V6'):
         idx = [i for i, x in enumerate(s) if x['version'] == v]
         if idx:
-            a1.axvspan(t[idx[0]], t[idx[-1]], color=C[v], alpha=.13, lw=0)
-            a1.text(t[idx[0]], 9.6, v, fontsize=7, color=C[v], va='top')
-    a1.scatter(t, r, s=5, color=MUTED, alpha=.35, lw=0, label='single race')
-    a1.plot(t[w - 1:], roll, color=INK, lw=1.4, label=f'{w}-race moving average')
-    a1.set_ylim(10.3, .7)
+            a1.axvspan(t[idx[0]], t[idx[-1]], color=C[v], alpha=.16, lw=0)
+            handles.append(Patch(color=C[v], alpha=.45, label=v))
+    a1.scatter(t, r, s=5, color=MUTED, alpha=.35, lw=0)
+    a1.plot(t[w - 1:], roll, color=INK, lw=1.4)
+    handles.append(plt.Line2D([], [], color=INK, lw=1.4, label=f'{w}-race average'))
+    a1.set_ylim(10.4, .6)
+    a1.set_yticks([1, 2, 4, 6, 8, 10])
     a1.set_ylabel('Finishing position (1 = win)')
+    a1.set_xticks([datetime(2026, 11, d) for d in (15, 22, 29)] + [datetime(2026, 12, d) for d in (6, 13)])
     a1.xaxis.set_major_formatter(mdates.DateFormatter('%d %b'))
-    a1.legend(loc='lower right', fontsize=7, frameon=False)
-    a1.set_title('Race-by-race finishing position', fontsize=9, color=INK, loc='left')
+    a1.legend(handles=handles, loc='lower center', fontsize=6.5, frameon=False, ncol=5,
+              bbox_to_anchor=(.5, -.32), handlelength=1.2, columnspacing=1)
+    a1.set_title('Finishing position per race (dots)', fontsize=9, color=INK, loc='left')
     pv = D['per_version']
     vs = [v for v in ('V1', 'V2', 'V3-V5', 'V6') if v in pv]
     means = [pv[v]['mean_rank'] for v in vs]
-    bars = a2.bar(vs, means, color=[C[v] for v in vs], width=.6)
-    for b, v in zip(bars, vs):
-        a2.text(b.get_x() + b.get_width() / 2, b.get_height() - .15, f"{pv[v]['mean_rank']:.2f}\n(n={pv[v]['matches']})",
-                ha='center', va='top', fontsize=7, color='white')
-    a2.set_ylim(7.5, 0)
-    a2.set_ylabel('Mean finishing position')
+    a2.bar(vs, means, color=[C[v] for v in vs], width=.6)
+    for i, v in enumerate(vs):
+        a2.text(i, means[i] + .05, f"{means[i]:.2f}\nn={pv[v]['matches']}", ha='center', va='bottom',
+                fontsize=7, color=INK)
+    a2.set_ylim(0, 7.6)
+    a2.set_ylabel('Mean finishing position\n(lower is better)')
     a2.set_title('Mean per version', fontsize=9, color=INK, loc='left')
     a2.grid(axis='x', visible=False)
     fig.tight_layout()
@@ -122,7 +128,7 @@ def lap_gap():
 
 def capability():
     keys = [('vmax', 'Top speed (km/h)', 1), ('glat99', 'Cornering |g_lat| p99 (g)', 1),
-            ('brake1', 'Braking g_long p1 (g)', -1), ('fullthr', 'Full-throttle share (%)', 100)]
+            ('brake1', 'Peak braking, p1 (g)', -1), ('fullthr', 'Full-throttle share (%)', 100)]
     fig, axs = plt.subplots(1, 4, figsize=(7.4, 2.3))
     for ax, (k, label, scale) in zip(axs, keys):
         vals = [np.median([m['me'][k] * scale for m in tele('v5')]),
@@ -130,8 +136,8 @@ def capability():
                 np.median([m['win'][k] * scale for m in tele('v5') + tele('v6')])]
         bars = ax.bar(['V5', 'V6', 'Winners'], vals, color=[C['V3-V5'], C['V6'], C['win']], width=.6)
         for b, v in zip(bars, vals):
-            ax.text(b.get_x() + b.get_width() / 2, v, f'{v:.0f}' if v > 10 else f'{v:.2f}', ha='center',
-                    va='bottom', fontsize=7)
+            txt = f'{v:.0f}%' if k == 'fullthr' else (f'{v:.0f}' if v > 10 else f'{v:.2f}')
+            ax.text(b.get_x() + b.get_width() / 2, v, txt, ha='center', va='bottom', fontsize=7)
         ax.set_title(label, fontsize=7.6, color=INK)
         ax.tick_params(labelsize=7)
         ax.grid(axis='x', visible=False)
@@ -152,13 +158,14 @@ def model_laps():
         v6 = next(r[3] for r in rows if r[0] == 'V6' and r[1] == tr and r[2] == wet)
         ax.bar(i - .18, v5, .36, color=C['V3-V5'])
         ax.bar(i + .18, v6, .36, color=C['V6'])
-        ax.text(i + .18, v6 + 2, f'-{100 * (1 - v6 / v5):.0f}%', ha='center', fontsize=6.5, color=INK)
+        ax.text(i + .18, v6 - 4, f'-{100 * (1 - v6 / v5):.0f}%', ha='center', va='top', fontsize=5.4,
+                color='white', fontweight='bold')
         labels.append(f'{tr[:4].capitalize()}\nwet {wet:.1f}')
     ax.set_xticks(range(len(labels)), labels, fontsize=7)
     ax.set_ylabel('Model lap time (s)')
-    ax.bar([], [], color=C['V3-V5'], label='V5')
-    ax.bar([], [], color=C['V6'], label='V6')
-    ax.legend(fontsize=7, frameon=False, ncol=2, loc='upper left')
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=C['V3-V5'], label='V5'), Patch(color=C['V6'], label='V6 (white: change vs V5)')],
+              fontsize=7, frameon=False, ncol=2, loc='upper left')
     ax.grid(axis='x', visible=False)
     save(fig, 'fig5_model_laps.png')
 
