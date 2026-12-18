@@ -142,4 +142,17 @@ If I had more time, I would add these one at a time: first the energy and aero m
 
 I was the only member of my course team, so I did all the jobs myself: analysing logs and replays, deciding what to change, writing and testing the code, and building, uploading and monitoring each version. In practice it was a small team of me and the AI assistants. I set the priorities, gave the assistants their tasks, put their work together, and was responsible for every version that raced (Section 2.5).
 
-Working like this needed a clear process. Every version that raced has its own git commit and a saved copy in `baselines/`. The tests for old versions use these copies, so a new version can never be compared with itself by mistake. V6 was merged through a pull request that I reviewed. Each version also has a note in `docs/` that explains the evidence, the change, what I chose not to change, the tests and the known problems. These notes made it easy for me, and for any assistant, to pick up the work again after a break. For each release I followed the same steps: build the two-file ZIP with a manifest, test it in an empty folder, upload it, activate it, and then check in the next replays that the new code was really running. For V6, I could see this because the top speed was above V5's 216 km/h limit. Races ran every two hours, so I usually analysed them in batches of 6 to 20.
+Working like this needed a clear process. Every version that raced has its own git commit and a saved copy. The tests for old versions use these copies, so a new version can never be compared with itself by mistake. V6 was merged through a pull request that I reviewed. Each version also has a written note that explains the evidence, the change, what I chose not to change, the tests and the known problems. These notes made it easy for me, and for any assistant, to pick up the work again after a break. For each release I followed the same steps: build the two-file ZIP with a manifest, test it in an empty folder, upload it, activate it, and then check in the next replays that the new code was really running. For V6, I could see this because the top speed was above V5's 216 km/h limit. Races ran every two hours, so I usually analysed them in batches of 6 to 20.
+
+## Appendix: all V5 → V6 parameter changes
+
+| Item | V5 | V6 |
+|---|---|---|
+| Cornering limit | 10 / 11 / 12 m/s² by curvature | 13 (radius < 20 m) / 17 m/s² |
+| Braking limit | 5.5 m/s² | 14 m/s² |
+| Brake command limit | −8·grip | −18·grip |
+| Top speed | 60 m/s (216 km/h) | 90 m/s (324 km/h) |
+| Acceleration limit | 5·grip (10·grip when stable) | 12·grip; full throttle on stable straights |
+| Wet grip loss | 0.45 | 0.55 |
+| Grip trust | (none) | 0.70–1.00, lowered by sliding |
+| Steering, traffic, pits, car design | (unchanged) | (unchanged) |

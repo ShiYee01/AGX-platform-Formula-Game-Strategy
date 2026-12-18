@@ -483,17 +483,75 @@ In practice it was a small team of me and the AI assistants. I set the
 priorities, gave the assistants their tasks, put their work together,
 and was responsible for every version that raced (Section 2.5).</p>
 <p>Working like this needed a clear process. Every version that raced
-has its own git commit and a saved copy in <code>baselines/</code>. The
-tests for old versions use these copies, so a new version can never be
-compared with itself by mistake. V6 was merged through a pull request
-that I reviewed. Each version also has a note in <code>docs/</code> that
-explains the evidence, the change, what I chose not to change, the tests
-and the known problems. These notes made it easy for me, and for any
-assistant, to pick up the work again after a break. For each release I
-followed the same steps: build the two-file ZIP with a manifest, test it
-in an empty folder, upload it, activate it, and then check in the next
-replays that the new code was really running. For V6, I could see this
-because the top speed was above V5’s 216 km/h limit. Races ran every two
-hours, so I usually analysed them in batches of 6 to 20.</p>
+has its own git commit and a saved copy. The tests for old versions use
+these copies, so a new version can never be compared with itself by
+mistake. V6 was merged through a pull request that I reviewed. Each
+version also has a written note that explains the evidence, the change,
+what I chose not to change, the tests and the known problems. These
+notes made it easy for me, and for any assistant, to pick up the work
+again after a break. For each release I followed the same steps: build
+the two-file ZIP with a manifest, test it in an empty folder, upload it,
+activate it, and then check in the next replays that the new code was
+really running. For V6, I could see this because the top speed was above
+V5’s 216 km/h limit. Races ran every two hours, so I usually analysed
+them in batches of 6 to 20.</p>
+<h2 id="appendix-all-v5-v6-parameter-changes">Appendix: all V5 → V6
+parameter changes</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>V5</th>
+<th>V6</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cornering limit</td>
+<td>10 / 11 / 12 m/s² by curvature</td>
+<td>13 (radius &lt; 20 m) / 17 m/s²</td>
+</tr>
+<tr class="even">
+<td>Braking limit</td>
+<td>5.5 m/s²</td>
+<td>14 m/s²</td>
+</tr>
+<tr class="odd">
+<td>Brake command limit</td>
+<td>−8·grip</td>
+<td>−18·grip</td>
+</tr>
+<tr class="even">
+<td>Top speed</td>
+<td>60 m/s (216 km/h)</td>
+<td>90 m/s (324 km/h)</td>
+</tr>
+<tr class="odd">
+<td>Acceleration limit</td>
+<td>5·grip (10·grip when stable)</td>
+<td>12·grip; full throttle on stable straights</td>
+</tr>
+<tr class="even">
+<td>Wet grip loss</td>
+<td>0.45</td>
+<td>0.55</td>
+</tr>
+<tr class="odd">
+<td>Grip trust</td>
+<td>(none)</td>
+<td>0.70–1.00, lowered by sliding</td>
+</tr>
+<tr class="even">
+<td>Steering, traffic, pits, car design</td>
+<td>(unchanged)</td>
+<td>(unchanged)</td>
+</tr>
+</tbody>
+</table>
 </body>
 </html>
