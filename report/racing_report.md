@@ -136,8 +136,6 @@ Three decisions worked well: fixing reliability before pace, which removed the f
 
 What I would do differently is move to the whole-field comparison much earlier. I spent V4 and V5 tuning a car that was safe but far too slow, because I was only comparing it with its own previous version. Three improvements I identified were never built. The first is an ERS and aero strategy: the winners harvest energy under braking, deploy it on straights, and use the low-drag mode for 14–49% of a lap. The second is a lighter fuel load: the winners carried 7–20 kg, while I carried 60. The third is an optimised racing line, since the winners cut 1–4 m towards the apex. I would also update the overtaking logic, which was written for a slower car.
 
-The ranking numbers have a limit of their own: the field kept improving throughout the month, so a version's average position reflects other students' progress as well as mine. V3 and V4 each raced for only a few hours, so I grouped them with V5.
-
 My next versions would add one change at a time, in this order: the ERS and aero strategy; about 14 kg of fuel with a fuel-aware low-fuel guard; an optimised racing line per circuit; and less restrictive overtaking. I would compare each against the previous version on the same circuit and in similar weather, using the replay comparison tool I built for V6.
 
 ## 4. Teamwork
